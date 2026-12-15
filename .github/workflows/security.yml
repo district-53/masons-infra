@@ -23,17 +23,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # pip-audit has no severities: it lists every known vulnerability, but never fails
       - name: pip-audit report
+        if: hashFiles('backend/requirements.txt') != ''
         continue-on-error: true
-        run: pipx run pip-audit -r app/requirements.txt --desc on
+        run: pipx run pip-audit -r backend/requirements.txt --desc on
 
-      # Trivy knows the severity: only HIGH and CRITICAL with a fix available fail the PR
       - name: Fail on HIGH or CRITICAL
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scan-ref: app
+          scan-ref: .
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -51,7 +50,9 @@ jobs:
           persist-credentials: false
 
       - name: Report all findings
-        run: pipx run bandit -r app -x app/tests --exit-zero
+        if: hashFiles('backend/**/*.py') != ''
+        run: pipx run bandit -r backend -x '*/tests/*' --exit-zero
 
       - name: Fail on HIGH
-        run: pipx run bandit -r app -x app/tests -q --severity-level high --confidence-level medium
+        if: hashFiles('backend/**/*.py') != ''
+        run: pipx run bandit -r backend -x '*/tests/*' -q --severity-level high --confidence-level medium

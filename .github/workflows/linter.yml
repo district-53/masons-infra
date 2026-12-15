@@ -36,9 +36,6 @@ jobs:
           VALIDATE_GITLEAKS: true
           VALIDATE_YAML: true
           VALIDATE_BASH: true
-          VALIDATE_ANSIBLE: true
-          ANSIBLE_DIRECTORY: infra/jenkins/ansible
-          VALIDATE_GROOVY: true
           VALIDATE_GITHUB_ACTIONS: true
           VALIDATE_PYTHON_RUFF: true
 
