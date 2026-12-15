@@ -1,0 +1,28 @@
+# secrets and keys: every user creates their own
+infra/secrets/
+infra/keys/
+infra/packer/keys/*
+!infra/packer/keys/*.pub
+.env
+
+# Vagrant and Packer (local stack)
+.vagrant/
+*.box
+infra/packer/output/
+infra/packer/packer_cache/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.db
+*.sqlite3
+instance/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store

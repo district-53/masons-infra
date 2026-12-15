@@ -1,0 +1,14 @@
+---
+extends: default
+
+ignore: |
+  **/infra/jenkins/ansible/
+  **/vault.yml
+
+rules:
+  line-length:
+    max: 300
+    level: warning
+  truthy:
+    check-keys: false
+  document-start: disable
