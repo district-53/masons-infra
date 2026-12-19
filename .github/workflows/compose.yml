@@ -20,9 +20,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # compose.yaml comes later, skipped for now
       - name: Validate compose.yaml
-        if: hashFiles('compose.yaml') != ''
         run: |
           cp .env.example .env
           docker compose config --quiet
