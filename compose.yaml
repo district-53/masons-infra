@@ -1,0 +1,80 @@
+# Log in to ECR first, see README.md
+
+# Settings shared by the backend and the migrate job
+x-backend: &backend
+  image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:${IMAGE_TAG:-main}
+  pull_policy: always
+  environment:
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
+    ALLOWED_HOSTS: localhost,127.0.0.1
+    FRONTEND_URL: http://localhost:8080
+    FRONTEND_URLS: http://localhost:8080
+
+services:
+  lb:
+    image: nginx/nginx-unprivileged:stable-alpine
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/frontend:${IMAGE_TAG:-main}
+    pull_policy: always
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # Runs the database migrations once, then stops
+  migrate:
+    <<: *backend
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

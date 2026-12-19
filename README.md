@@ -1,0 +1,55 @@
+# Masons infra
+
+Runs the Masons app from the images Jenkins pushed to ECR. Nothing is built here.
+To build from your own code, use `docker compose` in the masons-app repo.
+
+## Run the app
+
+You need Docker with Compose, and the AWS CLI logged in as your IAM user.
+
+```bash
+cp .env.example .env        # then set your own passwords in .env
+
+aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin 997969683865.dkr.ecr.eu-north-1.amazonaws.com
+
+docker compose up -d
+```
+
+| What | Address |
+|---|---|
+| App | http://localhost:8080 |
+| API | http://localhost:8080/api/ |
+| Mailpit (emails) | http://localhost:8025 |
+
+`docker compose up -d` always pulls the newest images. To run an older version,
+set `IMAGE_TAG` in `.env` to a commit tag from ECR.
+
+What starts:
+
+- `lb`: Nginx on port 8080. Sends `/api/` and `/admin/` to the backends, everything else to the frontends
+- `frontend` x2, `backend` x2: images from ECR
+- `migrate`: runs the database migrations once, then stops
+- `postgres`: the database, data is kept in the `pgdata` volume
+- `mailpit`: catches emails for testing
+
+## Useful commands
+
+```bash
+docker compose ps                     # status, backends should be "healthy"
+docker compose logs -f backend        # logs of both backends
+docker compose exec backend python manage.py createsuperuser
+docker stop masons-infra-backend-1    # stop one copy, the site keeps working
+docker compose down                   # stop, keep the data
+docker compose down -v                # stop and delete the database
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `no basic auth credentials` or `403 Forbidden` on pull | Run the `aws ecr get-login-password` command again, the login lasts 12 hours |
+| `Unable to locate credentials` | Run `aws configure` with your IAM user's access key |
+| `required variable ... is missing a value` | Create `.env` from `.env.example` |
+| `manifest unknown` | That `IMAGE_TAG` is not in ECR, check the tags in the AWS console |
+| `password authentication failed` | The database was created with another password: `docker compose down -v` |
+| 502 Bad Gateway after an update | `docker compose restart lb`, Nginx keeps the old container addresses |
