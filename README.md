@@ -32,6 +32,24 @@ What starts:
 - `postgres`: the database, data is kept in the `pgdata` volume
 - `mailpit`: catches emails for testing
 
+## Monitoring
+
+```bash
+docker compose --profile monitoring up -d
+```
+
+Adds Prometheus on http://localhost:9090 and exporters for Nginx and PostgreSQL.
+Check **Status > Targets** in Prometheus: every target should be `UP`.
+
+| Target | What it measures |
+|---|---|
+| `backend` (one per copy) | Requests, errors and response time per page, from port 8001 |
+| `nginx` | Load balancer connections and requests |
+| `postgres` | Database connections, size and queries |
+
+Port 8001 and the Nginx status page are not published, only Prometheus can read them.
+Use the same `--profile monitoring` for `down`, `logs` and `ps` to include these services.
+
 ## Useful commands
 
 ```bash
@@ -53,3 +71,4 @@ docker compose down -v                # stop and delete the database
 | `manifest unknown` | That `IMAGE_TAG` is not in ECR, check the tags in the AWS console |
 | `password authentication failed` | The database was created with another password: `docker compose down -v` |
 | 502 Bad Gateway after an update | `docker compose restart lb`, Nginx keeps the old container addresses |
+| A target is `DOWN` in Prometheus | `docker compose --profile monitoring logs <service>` for that service |
