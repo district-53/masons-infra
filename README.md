@@ -22,7 +22,7 @@ docker compose up -d
 | Mailpit (emails) | http://localhost:8025 |
 
 `docker compose up -d` always pulls the newest images. To run an older version,
-set `IMAGE_TAG` in `.env` to a commit tag from ECR.
+set `FRONTEND_TAG`, `BACKEND_TAG` or `MAILER_TAG` in `.env` to a commit tag from that ECR repository.
 
 What starts:
 
@@ -30,7 +30,27 @@ What starts:
 - `frontend` x2, `backend` x2: images from ECR
 - `migrate`: runs the database migrations once, then stops
 - `postgres`: the database, data is kept in the `pgdata` volume
+- `mailer` : sends emails
 - `mailpit`: catches emails for testing
+
+## Monitoring
+
+```bash
+docker compose --profile monitoring up -d
+```
+
+Adds Prometheus on http://localhost:9090 and exporters for Nginx and PostgreSQL.
+Check **Status > Targets** in Prometheus: every target should be `UP`.
+
+| Target | What it measures |
+|---|---|
+| `backend` (one per copy) | Requests, errors and response time per page, from port 8001 |
+| `nginx` | Load balancer connections and requests |
+| `postgres` | Database connections, size and queries |
+| `mailer` | Emails sent, failed and how long they took, from port 9100 |
+
+Ports 8001, 9100 and the Nginx status page are not published, only Prometheus can read them.
+Use the same `--profile monitoring` for `down`, `logs` and `ps` to include these services.
 
 ## Useful commands
 
@@ -50,6 +70,7 @@ docker compose down -v                # stop and delete the database
 | `no basic auth credentials` or `403 Forbidden` on pull | Run the `aws ecr get-login-password` command again, the login lasts 12 hours |
 | `Unable to locate credentials` | Run `aws configure` with your IAM user's access key |
 | `required variable ... is missing a value` | Create `.env` from `.env.example` |
-| `manifest unknown` | That `IMAGE_TAG` is not in ECR, check the tags in the AWS console |
+| `manifest unknown` | That tag is not in ECR for that service, check its repository in the AWS console |
 | `password authentication failed` | The database was created with another password: `docker compose down -v` |
 | 502 Bad Gateway after an update | `docker compose restart lb`, Nginx keeps the old container addresses |
+| A target is `DOWN` in Prometheus | `docker compose --profile monitoring logs <service>` for that service |

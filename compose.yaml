@@ -2,7 +2,7 @@
 
 # Settings shared by the backend and the migrate job
 x-backend: &backend
-  image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:${IMAGE_TAG:-main}
+  image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:${BACKEND_TAG:-main}
   pull_policy: always
   environment:
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
@@ -10,6 +10,7 @@ x-backend: &backend
     ALLOWED_HOSTS: localhost,127.0.0.1
     FRONTEND_URL: http://localhost:8080
     FRONTEND_URLS: http://localhost:8080
+    MAILER_URL: http://mailer:8080
 
 services:
   lb:
@@ -26,7 +27,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/frontend:${IMAGE_TAG:-main}
+    image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/frontend:${FRONTEND_TAG:-main}
     pull_policy: always
     deploy:
       replicas: 2
@@ -39,6 +40,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mailer:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 10s
@@ -70,11 +73,51 @@ services:
       retries: 10
     restart: unless-stopped
 
+  mailer:
+    image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/mailer:${MAILER_TAG:-main}
+    pull_policy: always
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: noreply@district53.local
+    depends_on:
+      - mailpit
+    restart: unless-stopped
+
   mailpit:
     image: axllent/mailpit
     ports:
       - "127.0.0.1:8025:8025"
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.3
+    profiles: [monitoring]
+    command: ["--nginx.scrape-uri=http://lb:8081/stub_status"]
+    depends_on:
+      - lb
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: [monitoring]
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  promdata:
