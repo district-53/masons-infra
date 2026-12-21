@@ -39,8 +39,15 @@ What starts:
 docker compose --profile monitoring up -d
 ```
 
-Adds Prometheus on http://localhost:9090 and exporters for Nginx and PostgreSQL.
-Check **Status > Targets** in Prometheus: every target should be `UP`.
+Adds Prometheus on http://localhost:9090, Grafana on http://localhost:3000 and exporters for Nginx and PostgreSQL.
+
+- **Prometheus:** check **Status > Targets**, every target should be `UP`
+- **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons services**
+- **Alerts:** a message in Discord when a service is down for 1 minute, or fewer than 2 backend copies run
+
+Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
+To change the dashboard: edit it in Grafana as a copy (**Save as**), **Export > Export as JSON**,
+replace `monitoring/grafana/dashboards/masons-services.json` and restart Grafana.
 
 | Target | What it measures |
 |---|---|
@@ -74,3 +81,5 @@ docker compose down -v                # stop and delete the database
 | `password authentication failed` | The database was created with another password: `docker compose down -v` |
 | 502 Bad Gateway after an update | `docker compose restart lb`, Nginx keeps the old container addresses |
 | A target is `DOWN` in Prometheus | `docker compose --profile monitoring logs <service>` for that service |
+| No Discord message | Check `DISCORD_WEBHOOK_URL` in `.env`, then **Alerting > Contact points > discord > Test** in Grafana |
+| Grafana shows "No data" | Open Prometheus Targets first, a panel is empty when its target is down |
