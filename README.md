@@ -32,6 +32,7 @@ What starts:
 - `postgres`: the database, data is kept in the `pgdata` volume
 - `mailer` : sends emails
 - `mailpit`: catches emails for testing
+- `seaweedfs`: stores the pictures, data is kept in the `seaweedfs_data` volume
 
 ## Monitoring
 
