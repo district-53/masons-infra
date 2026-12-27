@@ -1,15 +1,11 @@
 # secrets and keys: every user creates their own
-infra/secrets/
-infra/keys/
-infra/packer/keys/*
-!infra/packer/keys/*.pub
 .env
 
-# Vagrant and Packer (local stack)
-.vagrant/
-*.box
-infra/packer/output/
-infra/packer/packer_cache/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
 
 # Python
 __pycache__/

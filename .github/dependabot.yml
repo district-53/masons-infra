@@ -8,3 +8,9 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  - package-ecosystem: terraform
+    directory: /terraform/jenkins
+    schedule:
+      interval: weekly
+      day: monday
