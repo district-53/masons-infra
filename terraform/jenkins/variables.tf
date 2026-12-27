@@ -34,5 +34,5 @@ variable "db_subnet_cidr" {
 
 variable "jenkins_instance_type" {
   type    = string
-  default = "m7i-flex.large"
+  default = "c7i-flex.large"
 }
