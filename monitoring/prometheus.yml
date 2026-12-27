@@ -20,6 +20,22 @@ scrape_configs:
     static_configs:
       - targets: [postgres-exporter:9187]
 
+  - job_name: frontend
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+      target: ["http://frontend:8080"]
+    static_configs:
+      - targets: [blackbox-exporter:9115]
+
+  - job_name: seaweedfs
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+      target: ["http://seaweedfs:8333/healthz"]
+    static_configs:
+      - targets: [blackbox-exporter:9115]
+
   - job_name: prometheus
     static_configs:
       - targets: [localhost:9090]
