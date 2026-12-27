@@ -3,4 +3,7 @@
 *.j2    text eol=lf
 *.sh    text eol=lf
 *.env   text eol=lf
+*Jenkinsfile text eol=lf
+*.tf  text eol=lf
+*.hcl text eol=lf
 Vagrantfile text eol=lf
