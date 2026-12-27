@@ -1,6 +1,6 @@
 {
   "uid": "000000039",
-  "title": "PostgreSQL",
+  "title": "masons-postgres",
   "description": "This dashboard works with postgres_exporter for prometheus",
   "schemaVersion": 41,
   "time": {
