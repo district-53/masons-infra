@@ -46,6 +46,7 @@ and Loki with Alloy for logs.
 - **Prometheus:** check **Status > Targets**, every target should be `UP`
 - **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons services**
 - **Alerts:** a message in Discord when a service is down for 1 minute, or fewer than 2 backend copies run
+- **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter
 
 Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
 To change the dashboard: edit it in Grafana as a copy (**Save as**), **Export > Export as JSON**,
