@@ -1,0 +1,45 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 6 * * 1'   # every Monday: new CVEs appear without code changes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Trivy (Terraform)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Every finding, for the log
+      - name: Report all findings
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: /terraform
+          severity: LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
+          hide-progress: true
+
+      # Only HIGH and CRITICAL fail the PR
+      - name: Fail on HIGH or CRITICAL
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: /terraform
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          hide-progress: true
+          skip-setup-trivy: true
