@@ -29,3 +29,7 @@ output "app_route_table_id" {
 output "db_route_table_id" {
   value = aws_route_table.db.id
 }
+
+output "nat_instance_id" {
+  value = aws_instance.nat.id
+}
