@@ -34,6 +34,8 @@ pipeline {
     environment {
         APP_REPO = 'https://github.com/district-53/masons-app.git'
         REGISTRY = '997969683865.dkr.ecr.eu-north-1.amazonaws.com'
+        SONAR_URL = 'http://localhost:9000'
+        SONAR_SCANNER = 'sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0'
     }
 
     stages {
@@ -70,6 +72,25 @@ pipeline {
                         }
                         def names = toBuild.collect { it.name }.join(', ') ?: 'nothing new'
                         currentBuild.displayName = "#${env.BUILD_NUMBER} · ${params.APP_BRANCH} · ${names}"
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube') {
+            environment {
+                SONAR_PROJECT = "${params.APP_BRANCH == 'main' ? 'masons-app' : 'masons-app-branches'}"
+            }
+            steps {
+                dir('masons-app') {
+                    withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                        sh '''
+                            docker run --rm --network host --user "$(id -u):$(id -g)" \\
+                                -e SONAR_TOKEN -e SONAR_HOST_URL="$SONAR_URL" \\
+                                -e SONAR_USER_HOME=/tmp/sonar -e SCANNER_WORKDIR_PATH=/tmp/sonar/work \\
+                                -v "$PWD:/usr/src" "$SONAR_SCANNER" \\
+                                -Dsonar.projectKey="$SONAR_PROJECT" -Dsonar.projectName="$SONAR_PROJECT"
+                        '''
                     }
                 }
             }
