@@ -32,6 +32,7 @@ What starts:
 - `postgres`: the database, data is kept in the `pgdata` volume
 - `mailer` : sends emails
 - `mailpit`: catches emails for testing
+- `seaweedfs`: stores the pictures, data is kept in the `seaweedfs_data` volume
 
 ## Monitoring
 
@@ -39,11 +40,13 @@ What starts:
 docker compose --profile monitoring up -d
 ```
 
-Adds Prometheus on http://localhost:9090, Grafana on http://localhost:3000 and exporters for Nginx and PostgreSQL.
+Adds Prometheus on http://localhost:9090, Grafana on http://localhost:3000, exporters for Nginx and PostgreSQL,
+and Loki with Alloy for logs.
 
 - **Prometheus:** check **Status > Targets**, every target should be `UP`
 - **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons services**
 - **Alerts:** a message in Discord when a service is down for 1 minute, or fewer than 2 backend copies run
+- **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter
 
 Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
 To change the dashboard: edit it in Grafana as a copy (**Save as**), **Export > Export as JSON**,
@@ -58,6 +61,27 @@ replace `monitoring/grafana/dashboards/masons-services.json` and restart Grafana
 
 Ports 8001, 9100 and the Nginx status page are not published, only Prometheus can read them.
 Use the same `--profile monitoring` for `down`, `logs` and `ps` to include these services.
+
+### Logs
+
+Alloy reads the logs of every container in this project through the Docker socket and sends them to Loki.
+Loki keeps them for 7 days in the `lokidata` volume.
+
+Open **Dashboards > Masons > Masons logs** in Grafana. Filters:
+
+- **Service:** the Compose service, for example `backend`. Pick `All` to include the monitoring services
+- **Level:** `error`, `warn`, `info`, `debug` or `unknown`. Requests get their level from the status: 5xx is `error`, 4xx is `warn`, the rest is `info`
+- **Search:** finds text inside the log line, not the level
+
+Open a request line to see its `method`, `path` and `status`.
+
+| File | What it sets |
+|---|---|
+| `monitoring/config.alloy` | Which containers to read and the `service_name` and `container_name` labels |
+| `monitoring/loki-config.yml` | Storage and how long logs are kept (`retention_period`) |
+| `monitoring/grafana/dashboards/masons-logs.json` | The logs dashboard |
+
+If the dashboard is empty, open Alloy on http://localhost:12345 and check that its components are healthy.
 
 ## Useful commands
 
