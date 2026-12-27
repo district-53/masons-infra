@@ -1,0 +1,120 @@
+tool:
+  ansible:
+    installations:
+      - name: "ansible"
+        home: "/usr/bin"
+jenkins:
+  markupFormatter:
+    rawHtml:
+      disableSyntaxHighlighting: false
+  systemMessage: >-
+    <h2>District 53 · Hall of Tourneys</h2>
+    <p>
+    <a href="https://district53.pp.ua">Hall of Tourneys</a> ·
+    <a href="https://github.com/district-53/district53-cloud">Hall of Tourneys infra repo</a> ·
+    <a href="https://github.com/district-53/district53-local">Hall of Tourneys app repo</a> ·
+    <a href="https://github.com/district-53/masons-app">Masons app repo</a>.
+    <a href="https://github.com/district-53/masons-infra">Masons infra repo</a>
+    </p>
+    <p><b>packer</b> builds images → <b>infra</b> creates servers → <b>config</b> configures them and deploys the Hall of Tourneys app.</p>
+    <p><b>images</b> builds the Masons' Docker images and pushes them to ECR.</p>
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "{{ jenkins_admin_password }}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: AWS_DEFAULT_REGION
+            value: eu-north-1
+          - key: TF_PLUGIN_CACHE_DIR
+            value: /var/lib/jenkins/.terraform.d/plugin-cache
+          - key: TF_IN_AUTOMATION
+            value: "1"
+
+appearance:
+  themeManager:
+    disableUserThemes: false
+    theme: "dark"
+
+unclassified:
+  location:
+    url: "{{ jenkins_url | default('http://localhost:8080/') }}"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "ansible-ssh-key"
+              username: "ansible"
+              description: "Ansible SSH key"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/var/lib/jenkins/casc_secrets/ansible_key}"
+          - string:
+              scope: GLOBAL
+              id: "cloudflare-api-token"
+              description: "Cloudflare API token"
+              secret: "${trim:${readFile:/var/lib/jenkins/casc_secrets/cloudflare_api_token}}"
+
+{% if sonar_token | default('') %}
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              description: "SonarQube token"
+              secret: "${trim:${readFile:/var/lib/jenkins/casc_secrets/sonar_token}}"
+{% endif %}
+
+jobs:
+  - script: |
+      def jobs = [
+        packer: ['district53-cloud', 'infra/jenkins/pipelines/packer.Jenkinsfile',
+                 'Builds AMIs with Packer (base, db, app, lb). <b>validate</b> only checks the templates.'],
+        infra: ['district53-cloud', 'infra/jenkins/pipelines/infra.Jenkinsfile',
+                'Terraform for one environment: <b>plan</b>, <b>apply</b> (asks for approval), or <b>stop</b> / <b>start</b> its servers.'],
+        config: ['district53-cloud', 'infra/jenkins/pipelines/config.Jenkinsfile',
+                 'Ansible: configures all servers of one environment and deploys the app.'],
+        images: ['masons-infra', 'jenkins/images.Jenkinsfile',
+                 'Builds the masons-app images, scans them with Trivy and pushes <b>main</b> to ECR. Checks main for new commits every 5 minutes.']
+      ]
+      jobs.each { jobName, job ->
+        def (repo, file, text) = job
+        pipelineJob(jobName) {
+          description(text)
+          parameters {
+            gitParameter {
+              name('BRANCH')
+              description('Branch of ' + repo + ' to run from')
+              type('PT_BRANCH')
+              defaultValue('{{ jenkins_pipelines_branch }}')
+              branchFilter('origin/(.*)')
+              useRepository('.*' + repo + '.*')
+              sortMode('ASCENDING_SMART')
+              selectedValue('DEFAULT')
+              quickFilterEnabled(true)
+              branch('')
+              tagFilter('*')
+            }
+          }
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote { url('https://github.com/district-53/' + repo + '.git') }
+                  branch('^${BRANCH}')
+                }
+              }
+              scriptPath(file)
+              lightweight(false)
+            }
+          }
+        }
+      }

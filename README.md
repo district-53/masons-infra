@@ -44,13 +44,13 @@ Adds Prometheus on http://localhost:9090, Grafana on http://localhost:3000, expo
 and Loki with Alloy for logs.
 
 - **Prometheus:** check **Status > Targets**, every target should be `UP`
-- **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons services**
+- **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons overview**. It shows if everything works and has links to the other dashboards
 - **Alerts:** a message in Discord when a service is down for 1 minute, or fewer than 2 backend copies run
 - **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter
 
 Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
 To change the dashboard: edit it in Grafana as a copy (**Save as**), **Export > Export as JSON**,
-replace `monitoring/grafana/dashboards/masons-services.json` and restart Grafana.
+replace its file in `monitoring/grafana/dashboards/` and restart Grafana..
 
 | Target | What it measures |
 |---|---|
@@ -58,6 +58,7 @@ replace `monitoring/grafana/dashboards/masons-services.json` and restart Grafana
 | `nginx` | Load balancer connections and requests |
 | `postgres` | Database connections, size and queries |
 | `mailer` | Emails sent, failed and how long they took, from port 9100 |
+| `frontend`, `seaweedfs` | Only if they answer, checked by `blackbox-exporter` |
 
 Ports 8001, 9100 and the Nginx status page are not published, only Prometheus can read them.
 Use the same `--profile monitoring` for `down`, `logs` and `ps` to include these services.

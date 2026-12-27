@@ -38,4 +38,9 @@ jobs:
           VALIDATE_BASH: true
           VALIDATE_GITHUB_ACTIONS: true
 
+          VALIDATE_ANSIBLE: true
+          ANSIBLE_DIRECTORY: jenkins/ansible
+          VALIDATE_GROOVY: true
+          VALIDATE_TERRAFORM_FMT: true
+
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
