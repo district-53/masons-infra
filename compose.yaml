@@ -136,6 +136,12 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # For frontend and SeaweedFS
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.30.0
+    profiles: [monitoring]
+    restart: unless-stopped
+
   alloy:
     image: grafana/alloy:v1.23.0
     profiles: [monitoring]
