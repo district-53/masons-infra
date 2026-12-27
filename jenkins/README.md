@@ -73,9 +73,11 @@ It should end with `failed=0`.
 
 ## Stop / start (save money)
 
-Jenkins and its NAT (`d53-mgmt-nat`) are in eu-central-1:
+Both servers stop every day at 22:00 Kyiv time (`terraform/jenkins/autostop.tf`). Start them by hand with the scripts below.
+
+Start Jenkins, then open http://localhost:8081:
 ```powershell
-aws ec2 stop-instances  --region eu-central-1 --instance-ids <jenkins-id> <nat-id>
-aws ec2 start-instances --region eu-central-1 --instance-ids <jenkins-id> <nat-id>
+powershell -ExecutionPolicy Bypass -File jenkins\start.ps1   # Windows
+bash jenkins/start.sh                                        # Mac, Linux
 ```
 Build history is kept while stopped; it is lost only when Jenkins is recreated.

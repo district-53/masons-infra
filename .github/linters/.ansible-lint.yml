@@ -4,3 +4,7 @@ profile: basic
 skip_list:
    - yaml[line-length]
    - name[casing]
+
+# Module from a collection that the linter does not have
+mock_modules:
+   - ansible.posix.sysctl
