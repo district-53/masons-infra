@@ -55,7 +55,9 @@ s = json.loads(boto3.client("secretsmanager", region_name="eu-north-1")
                .get_secret_value(SecretId="d53/jenkins")["SecretString"])
 v = {"jenkins_admin_password": s["admin_password"],
      "ansible_ssh_key": s["ansible_key"],
-     "cloudflare_api_token": s["cloudflare_api_token"]}
+     "cloudflare_api_token": s["cloudflare_api_token"],
+     "sonar_db_password": s["sonar_db_password"],
+     "sonar_token": s.get("sonar_token", "")}
 fd = os.open("/root/jenkins-vars.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 os.write(fd, json.dumps(v).encode()); os.close(fd)
 PY
