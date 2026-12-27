@@ -76,6 +76,28 @@ pipeline {
                 }
             }
         }
+        
+        stage('Tests') {
+            steps {
+                dir('masons-app') {
+                    sh(label: 'Backend', script: '''
+                        docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e DJANGO_SECRET_KEY=only-for-tests -e DATABASE_URL=sqlite:////tmp/test.sqlite3 \\
+                            -v "$PWD:/usr/src" -w /usr/src/app/backend python:3.13-slim-trixie \\
+                            sh -c 'pip install -q --user -r requirements.txt coverage==7.18.1 && python -m coverage run --source=. manage.py test && python -m coverage xml'
+                    ''')
+                    sh(label: 'Frontend', script: '''
+                        docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \\
+                            -v "$PWD:/usr/src" -w /usr/src/app/frontend node:24-alpine \\
+                            sh -c 'npm ci --no-audit --no-fund && npm test -- --coverage'
+                    ''')
+                    sh(label: 'Mailer', script: '''
+                        docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \\
+                            -v "$PWD:/usr/src" -w /usr/src/app/mailer golang:1.27-alpine \\
+                            sh -c 'go test -coverprofile=coverage.out ./...'
+                    ''')
+                }
+            }
+        }
 
         stage('SonarQube') {
             environment {
