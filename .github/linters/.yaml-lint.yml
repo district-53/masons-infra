@@ -2,7 +2,7 @@
 extends: default
 
 ignore: |
-  jenkins/ansible/
+  **/jenkins/ansible/
   **/vault.yml
 
 rules:

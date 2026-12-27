@@ -28,7 +28,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
-          scan-ref: /terraform
+          scan-ref: terraform
           severity: LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
           hide-progress: true
@@ -38,7 +38,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
-          scan-ref: /terraform
+          scan-ref: terraform
           severity: HIGH,CRITICAL
           exit-code: '1'
           hide-progress: true
