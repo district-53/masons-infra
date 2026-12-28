@@ -10,7 +10,7 @@
   "refresh": "10s",
   "links": [],
   "panels": [
-    { "id": -1, "type": "row", "title": "CPU, Memory and File Descriptor Stats", "collapsed": false, "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": [] },
+    { "id": -1, "type": "row", "title": "General", "collapsed": false, "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": [] },
     {
       "id": 74,
       "type": "stat",
