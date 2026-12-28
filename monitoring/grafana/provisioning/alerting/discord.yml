@@ -1,0 +1,91 @@
+apiVersion: 1
+
+# Where alerts go: the Discord webhook from .env
+contactPoints:
+  - orgId: 1
+    name: discord
+    receivers:
+      - uid: discord
+        type: webhook
+        settings:
+          url: $DISCORD_WEBHOOK_URL
+          maxAlerts: 10  # Discord shows up to 10 cards in one message
+          payload:
+            template: '{{ template "masons.discord" . }}'
+
+policies:
+  - orgId: 1
+    receiver: discord
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+# How the message looks: one card for each alert
+templates:
+  - orgId: 1
+    name: masons-discord
+    template: |
+      {{ define "masons.discord" -}}
+      {{ $cards := coll.Slice -}}
+      {{ range .Alerts -}}
+
+      {{ $title := or .Annotations.summary .Labels.alertname -}}
+      {{ $text := or .Annotations.description "No details." -}}
+      {{ $service := or .Labels.service "unknown" -}}
+      {{ if eq .Labels.alertname "DatasourceError" -}}
+        {{ $title = "Prometheus does not answer" -}}
+        {{ $text = "Grafana can't check the services now." -}}
+        {{ $service = "prometheus" -}}
+      {{ end -}}
+      {{ $service = printf "`%s`" $service -}}
+      {{ $started := printf "<t:%d:R>" .StartsAt.Unix -}}
+      {{ $dashboard := or .DashboardURL $.ExternalURL -}}
+      {{ $card := "" -}}
+
+      {{ if eq .Status "resolved" -}}
+        {{ $card = coll.Dict
+          "title" (printf "✅ Fixed: %s" $title)
+          "description" "Everything is back to normal."
+          "color" 4170620
+          "timestamp" (.EndsAt.Format "2006-01-02T15:04:05Z07:00")
+          "footer" (coll.Dict "text" "Masons monitoring")
+          "fields" (coll.Slice
+            (coll.Dict "name" "Service" "value" $service "inline" true)
+            (coll.Dict "name" "Started" "value" $started "inline" true)
+            (coll.Dict "name" "Lasted" "value" (((.EndsAt.Sub .StartsAt).Truncate 1000000000).String) "inline" true)
+          )
+        -}}
+      {{ else -}}
+        {{ $icon := "🟠" -}}
+        {{ $severity := "Warning" -}}
+        {{ $color := 15046440 -}}
+        {{ if eq .Labels.severity "critical" -}}
+          {{ $icon = "🔴" -}}
+          {{ $severity = "Critical" -}}
+          {{ $color = 15022389 -}}
+        {{ end -}}
+        {{ $fields := coll.Slice
+          (coll.Dict "name" "Service" "value" $service "inline" true)
+          (coll.Dict "name" "Severity" "value" $severity "inline" true)
+          (coll.Dict "name" "Started" "value" $started "inline" true)
+        -}}
+        {{ if .Annotations.check -}}
+          {{ $fields = coll.Append (coll.Dict "name" "What to check" "value" (printf "```\n%s\n```" .Annotations.check)) $fields -}}
+        {{ end -}}
+        {{ $fields = coll.Append (coll.Dict "name" "Links" "value" (printf "📊 [Dashboard](%s)  •  🔕 [Silence](%s)" $dashboard .SilenceURL)) $fields -}}
+        {{ $card = coll.Dict
+          "title" (printf "%s %s" $icon $title)
+          "url" $dashboard
+          "description" $text
+          "color" $color
+          "timestamp" (.StartsAt.Format "2006-01-02T15:04:05Z07:00")
+          "footer" (coll.Dict "text" "Masons monitoring")
+          "fields" $fields
+        -}}
+      {{ end -}}
+
+      {{ $cards = coll.Append $card $cards -}}
+      {{ end -}}
+      {{ data.ToJSON (coll.Dict "embeds" $cards) }}
+      {{- end }}
