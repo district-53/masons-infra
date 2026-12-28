@@ -1,0 +1,251 @@
+# yamllint disable rule:indentation
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: problems
+      folder: Masons
+      interval: 1m
+      rules:
+        - uid: eg8n7hsxsfw1sd
+          title: Backend errors
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: 100 * sum(rate(django_http_responses_total_by_status_view_method_total{view!="config.views.health", status=~"5.."}[5m])) / sum(rate(django_http_responses_total_by_status_view_method_total{view!="config.views.health"}[5m]))
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 5
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: masons-backend
+          panelId: 4
+          noDataState: OK
+          execErrState: OK
+          for: 5m
+          annotations:
+            __dashboardUid__: masons-backend
+            __panelId__: "4"
+            check: docker compose logs --tail 100 backend
+            description: '**{{ printf "%.1f" $$values.A.Value }}%** of requests return a 5xx error. The limit is 5%.'
+            summary: Backend returns errors
+          labels:
+            service: backend
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: discord
+        - uid: dg8n87xvozj7ke
+          title: Backend is slow
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: histogram_quantile(0.95, sum by (le) (rate(django_http_requests_latency_seconds_by_view_method_bucket{view!="config.views.health"}[5m])))
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: masons-backend
+          panelId: 3
+          noDataState: OK
+          execErrState: OK
+          for: 5m
+          annotations:
+            __dashboardUid__: masons-backend
+            __panelId__: "3"
+            check: docker stats --no-stream
+            description: The slowest 5% of requests take **{{ printf "%.1f" $$values.A.Value }} s** or longer. The limit is 1 s.
+            summary: Backend is slow
+          labels:
+            service: backend
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: discord
+        - uid: eg8n8r7tmhi4ge
+          title: Emails not sent
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: clamp_min((sum(mailer_send_duration_seconds_count{code!="202"}) or vector(0)) - (sum(mailer_send_duration_seconds_count{code!="202"} offset 5m) or vector(0)), 0)
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: masons-mailer
+          panelId: 2
+          noDataState: OK
+          execErrState: OK
+          annotations:
+            __dashboardUid__: masons-mailer
+            __panelId__: "2"
+            check: docker compose logs --tail 50 mailer
+            description: '**{{ printf "%.0f" $$values.A.Value }}** emails failed in the last 5 minutes.'
+            summary: Emails are not sent
+          labels:
+            service: mailer
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: discord
+        - uid: fg8n98iwr69dsf
+          title: Databases connections
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: 100 * sum(pg_stat_database_numbackends) / max(pg_settings_max_connections)
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 80
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: masons-overview
+          panelId: 9
+          noDataState: OK
+          execErrState: OK
+          for: 2m
+          annotations:
+            __dashboardUid__: masons-overview
+            __panelId__: "9"
+            check: docker compose logs --tail 50 postgres
+            description: PostgreSQL uses **{{ printf "%.0f" $$values.A.Value }}%** of its connections. The limit is 80%.
+            summary: Too many database connections
+          labels:
+            service: postgres
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: discord

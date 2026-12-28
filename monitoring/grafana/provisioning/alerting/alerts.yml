@@ -1,23 +1,6 @@
 apiVersion: 1
 
-# Where alerts go: the Discord webhook from .env
-contactPoints:
-  - orgId: 1
-    name: discord
-    receivers:
-      - uid: discord
-        type: discord
-        settings:
-          url: $DISCORD_WEBHOOK_URL
-
-policies:
-  - orgId: 1
-    receiver: discord
-    group_by: [alertname]
-    group_wait: 30s
-    group_interval: 5m
-    repeat_interval: 4h
-
+# A service is down. Other alerts are in problems.yaml, how the message looks is in discord.yml
 groups:
   - orgId: 1
     name: services
@@ -34,7 +17,8 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: up == 0 or nginx_up == 0 or pg_up == 0 or probe_success == 0
+              expr: >-
+                up == 0 or nginx_up == 0 or pg_up == 0 or probe_success == 0
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -54,11 +38,17 @@ groups:
         noDataState: OK
         execErrState: Error
         for: 1m
+        dashboardUid: masons-overview
+        panelId: 2
         labels:
           severity: critical
+          service: "{{ .Labels.job }}"
         annotations:
-          summary: "{{ .Labels.job }} {{ .Labels.instance }} is down"
+          summary: "{{ .Labels.job }} is down"
+          description: "The service has not answered for more than 1 minute."
+          check: docker compose ps -a
 
+      # Fewer than 2 backend copies answer
       - uid: backend-copies
         title: Backend copy missing
         condition: C
@@ -68,7 +58,8 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: count(up{job="backend"} == 1)
+              expr: >-
+                count(up{job="backend"} == 1)
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -86,9 +77,14 @@ groups:
               conditions:
                 - evaluator: {type: lt, params: [2]}
         noDataState: Alerting
-        execErrState: Error
+        execErrState: OK
         for: 1m
+        dashboardUid: masons-backend
+        panelId: 1
         labels:
           severity: critical
+          service: backend
         annotations:
-          summary: Fewer than 2 backend copies are running
+          summary: A backend copy is missing
+          description: Fewer than 2 backend copies are running.
+          check: docker compose ps -a backend

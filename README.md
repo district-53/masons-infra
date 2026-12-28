@@ -45,7 +45,7 @@ and Loki with Alloy for logs.
 
 - **Prometheus:** check **Status > Targets**, every target should be `UP`
 - **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons overview**. It shows if everything works and has links to the other dashboards
-- **Alerts:** a message in Discord when a service is down for 1 minute, or fewer than 2 backend copies run
+- **Alerts:** a message in Discord when a service is down or works badly, see [Alerts](#alerts)
 - **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter
 
 Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
@@ -83,6 +83,36 @@ Open a request line to see its `method`, `path` and `status`.
 | `monitoring/grafana/dashboards/masons-logs.json` | The logs dashboard |
 
 If the dashboard is empty, open Alloy on http://localhost:12345 and check that its components are healthy.
+
+### Alerts
+
+Grafana checks the rules every minute and sends a message to the Discord channel from `DISCORD_WEBHOOK_URL` in `.env`.
+
+| Alert | When | For | Severity |
+|---|---|---|---|
+| Service down | A service, Nginx or PostgreSQL does not answer | 1 minute | critical |
+| Backend copy missing | Fewer than 2 backend copies run | 1 minute | critical |
+| Backend errors | More than 5% of requests return 5xx | 5 minutes | critical |
+| Backend is slow | The slowest 5% of requests take longer than 1 second | 5 minutes | warning |
+| Emails not sent | At least one email failed in the last 5 minutes | at once | warning |
+| Database connections | More than 80% of the allowed connections are used | 2 minutes | warning |
+
+Health checks are not counted in **Backend errors** and **Backend is slow**.
+
+The message shows what is wrong, in which service, since when, and a command to start with.
+It links to the dashboard and to **Silence**, the links open only on the computer where Grafana runs.
+A second message comes when the problem is fixed. If it is not fixed, the alert repeats every 4 hours.
+
+To test it, run `docker compose stop mailer` and wait about 3 minutes for **mailer is down**. Then run `docker compose start mailer`.
+
+| File in `monitoring/grafana/provisioning/alerting/` | What it sets |
+|---|---|
+| `alerts.yml` | Alerts for a service that is down |
+| `problems.yaml` | Alerts for a service that is up but works badly |
+| `discord.yml` | Where alerts go, how often, and how the message looks |
+
+Alerts can't be changed in the UI. Edit the file and run `docker compose --profile monitoring restart grafana`.
+In `problems.yml` write `$$values`, not `$values`: Grafana replaces a single `$` with an environment variable.
 
 ## Useful commands
 
