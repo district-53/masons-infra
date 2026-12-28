@@ -9,6 +9,7 @@
     terraform_version: "1.15.8"
     packer_version: "1.16.3"
     trivy_version: "0.77.0"
+    sonarqube_version: "26.12.0.136340-community"
 
   tasks:
     - name: Check that the secrets are set
@@ -17,6 +18,7 @@
           - jenkins_admin_password | length > 0
           - ansible_ssh_key | length > 0
           - cloudflare_api_token | length > 0
+          - sonar_db_password | length > 0
         fail_msg: "Fill the d53/jenkins secret in Secrets Manager first"
       no_log: true
 
@@ -95,6 +97,7 @@
         name:
           - docker.io
           - docker-buildx
+          - docker-compose-v2
         state: present
 
     - name: Start Docker
@@ -109,6 +112,73 @@
         groups: docker
         append: true
       notify: Restart Jenkins
+
+    - name: Raise the memory map limit for SonarQube
+      ansible.posix.sysctl:
+        name: vm.max_map_count
+        value: "524288"
+        sysctl_file: /etc/sysctl.d/99-sonarqube.conf
+        state: present
+
+    - name: Folder for SonarQube
+      ansible.builtin.file:
+        path: /opt/sonarqube
+        state: directory
+        mode: "0700"
+
+    - name: Create the SonarQube Compose file
+      ansible.builtin.copy:
+        dest: /opt/sonarqube/compose.yaml
+        mode: "0600"
+        content: |
+          name: sonarqube
+
+          services:
+            sonarqube:
+              image: sonarqube:{{ sonarqube_version }}
+              environment:
+                SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+                SONAR_JDBC_USERNAME: sonar
+                SONAR_JDBC_PASSWORD: "{{ sonar_db_password }}"
+              volumes:
+                - data:/opt/sonarqube/data
+                - extensions:/opt/sonarqube/extensions
+                - logs:/opt/sonarqube/logs
+              ports:
+                - "127.0.0.1:9000:9000"
+              depends_on:
+                db:
+                  condition: service_healthy
+              restart: unless-stopped
+
+            db:
+              image: postgres:18
+              environment:
+                POSTGRES_USER: sonar
+                POSTGRES_PASSWORD: "{{ sonar_db_password }}"
+                POSTGRES_DB: sonar
+              volumes:
+                - pgdata:/var/lib/postgresql
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+                interval: 5s
+                timeout: 3s
+                retries: 10
+              restart: unless-stopped
+
+          volumes:
+            data:
+            extensions:
+            logs:
+            pgdata:
+      no_log: true
+
+    - name: Start SonarQube
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: /opt/sonarqube
+      register: sonarqube_up
+      changed_when: "'Started' in sonarqube_up.stderr"
 
     - name: Terraform provider cache
       ansible.builtin.file:
@@ -179,6 +249,7 @@
       loop:
         - { name: ansible_key, value: "{{ ansible_ssh_key }}" }
         - { name: cloudflare_api_token, value: "{{ cloudflare_api_token }}" }
+        - { name: sonar_token, value: "{{ sonar_token | default('') }}" }
       no_log: true
       notify: Restart Jenkins
 
@@ -212,3 +283,11 @@
         host: localhost
         port: 8080
         timeout: 150
+
+    - name: Wait for SonarQube
+      ansible.builtin.uri:
+        url: http://localhost:9000/api/system/status
+      register: sonarqube_status
+      until: sonarqube_status.json is defined and sonarqube_status.json.status == "UP"
+      retries: 30
+      delay: 10
