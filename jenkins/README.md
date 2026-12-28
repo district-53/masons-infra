@@ -55,7 +55,9 @@ s = json.loads(boto3.client("secretsmanager", region_name="eu-north-1")
                .get_secret_value(SecretId="d53/jenkins")["SecretString"])
 v = {"jenkins_admin_password": s["admin_password"],
      "ansible_ssh_key": s["ansible_key"],
-     "cloudflare_api_token": s["cloudflare_api_token"]}
+     "cloudflare_api_token": s["cloudflare_api_token"],
+     "sonar_db_password": s["sonar_db_password"],
+     "sonar_token": s.get("sonar_token", "")}
 fd = os.open("/root/jenkins-vars.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 os.write(fd, json.dumps(v).encode()); os.close(fd)
 PY
@@ -71,9 +73,11 @@ It should end with `failed=0`.
 
 ## Stop / start (save money)
 
-Jenkins and its NAT (`d53-mgmt-nat`) are in eu-central-1:
+Both servers stop every day at 22:00 Kyiv time (`terraform/jenkins/autostop.tf`). Start them by hand with the scripts below.
+
+Start Jenkins, then open http://localhost:8081:
 ```powershell
-aws ec2 stop-instances  --region eu-central-1 --instance-ids <jenkins-id> <nat-id>
-aws ec2 start-instances --region eu-central-1 --instance-ids <jenkins-id> <nat-id>
+powershell -ExecutionPolicy Bypass -File jenkins\start.ps1   # Windows
+bash jenkins/start.sh                                        # Mac, Linux
 ```
 Build history is kept while stopped; it is lost only when Jenkins is recreated.

@@ -65,6 +65,14 @@ credentials:
               description: "Cloudflare API token"
               secret: "${trim:${readFile:/var/lib/jenkins/casc_secrets/cloudflare_api_token}}"
 
+{% if sonar_token | default('') %}
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              description: "SonarQube token"
+              secret: "${trim:${readFile:/var/lib/jenkins/casc_secrets/sonar_token}}"
+{% endif %}
+
 jobs:
   - script: |
       def jobs = [
