@@ -1,336 +1,195 @@
 {
-  "uid": "000000039",
+  "uid": "masons-postgres",
   "title": "masons-postgres",
   "description": "This dashboard works with postgres_exporter for prometheus",
-  "schemaVersion": 41,
-  "time": {
-    "from": "now-6h",
-    "to": "now"
-  },
-  "refresh": "10s",
-  "tags": [
-    "postgres",
-    "db",
-    "stats"
-  ],
+  "schemaVersion": 42,
+  "tags": ["masons"],
   "editable": true,
-  "templating": {
-    "list": [
-      {
-        "name": "namespace",
-        "label": "Namespace",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": "query_result(pg_exporter_last_scrape_duration_seconds)",
-        "regex": "/.*kubernetes_namespace=\"([^\"]+).*/",
-        "refresh": 2,
-        "sort": 1
-      },
-      {
-        "name": "release",
-        "label": "Release",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": "query_result(pg_exporter_last_scrape_duration_seconds{kubernetes_namespace=\"$namespace\"})",
-        "regex": "/.*release=\"([^\"]+)/",
-        "refresh": 2,
-        "sort": 1
-      },
-      {
-        "name": "instance",
-        "label": "Instance",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": "query_result(pg_up{release=\"$release\"})",
-        "regex": "/.*instance=\"([^\"]+).*/",
-        "refresh": 1,
-        "sort": 1
-      }
-    ]
-  },
+  "graphTooltip": 0,
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "10s",
+  "links": [],
   "panels": [
-    {
-      "id": 100,
-      "type": "row",
-      "title": "CPU, Memory and File Descriptor Stats",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 },
-      "collapsed": false
-    },
+    { "id": -1, "type": "row", "title": "CPU, Memory and File Descriptor Stats", "collapsed": false, "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": [] },
     {
       "id": 74,
       "type": "stat",
-      "title": "Instances up",
+      "title": "Database state",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 1, "w": 6, "h": 7 },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(up{job=\"postgres\"})",
-          "legendFormat": "Instances UP"
-        }
+        { "refId": "A", "expr": "pg_up", "legendFormat": "Database is", "range": true }
       ],
       "fieldConfig": {
         "defaults": {
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": null },
-              { "color": "red", "value": 80 }
-            ]
-          }
-        }
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "color": "red", "index": 1, "text": "DOWN" },
+                "1": { "color": "green", "index": 0, "text": "UP" }
+              }
+            }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
         "colorMode": "background",
         "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "showPercentChange": false,
         "textMode": "value_and_name",
-        "reduceOptions": { "calcs": ["lastNotNull"] }
-      }
-    },
-    {
-      "id": 22,
-      "type": "timeseries",
-      "title": "Average CPU Usage",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "x": 6, "y": 1, "w": 6, "h": 7 },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "avg(rate(process_cpu_seconds_total{release=\"$release\", instance=\"$instance\"}[5m]) * 1000)",
-          "legendFormat": "CPU Time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": { "fillOpacity": 10 }
-        }
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": ["mean", "lastNotNull", "max", "min"]
-        },
-        "tooltip": { "mode": "multi" }
-      }
-    },
-    {
-      "id": 24,
-      "type": "timeseries",
-      "title": "Average Memory Usage",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "x": 12, "y": 1, "w": 6, "h": 7 },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "avg(rate(process_resident_memory_bytes{release=\"$release\", instance=\"$instance\"}[5m]))",
-          "legendFormat": "Resident Mem"
-        },
-        {
-          "refId": "B",
-          "expr": "avg(rate(process_virtual_memory_bytes{release=\"$release\", instance=\"$instance\"}[5m]))",
-          "legendFormat": "Virtual Mem"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "decbytes",
-          "custom": { "fillOpacity": 10 }
-        }
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": ["mean", "lastNotNull", "max", "min"]
-        },
-        "tooltip": { "mode": "multi" }
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       }
     },
     {
       "id": 71,
       "type": "timeseries",
       "title": "Storage Usage",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "x": 18, "y": 1, "w": 6, "h": 7 },
+      "gridPos": { "x": 6, "y": 1, "w": 18, "h": 7 },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "pg_database_size_bytes{datname=\"app\"}",
-          "legendFormat": "DB: {{datname}}"
-        }
+        { "refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "pg_database_size_bytes{datname=\"app\"}", "legendFormat": "DB: {{datname}}" }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "decbytes",
-          "custom": { "fillOpacity": 27 }
-        }
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 27, "lineWidth": 1, "showPoints": "auto" },
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": { "displayMode": "list", "placement": "bottom" },
-        "tooltip": { "mode": "single" }
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
       }
     },
-    {
-      "id": 101,
-      "type": "row",
-      "title": "Database Stats",
-      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 1 },
-      "collapsed": false
-    },
+    { "id": -1, "type": "row", "title": "Database Stats", "collapsed": false, "gridPos": {"x": 0, "y": 8, "w": 24, "h": 1}, "panels": [] },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Fetch data (SELECT)",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 9, "w": 8, "h": 7 },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "pg_stat_database_tup_fetched{datname=~\"app\"} != 0",
-          "legendFormat": "{{datname}}"
-        }
+        { "refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "pg_stat_database_tup_fetched{datname=~\"app\"} != 0", "legendFormat": "{{datname}}" }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": { "fillOpacity": 10 }
-        }
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "auto" },
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": ["mean", "lastNotNull", "sum"]
-        },
-        "tooltip": { "mode": "multi" }
+        "legend": { "calcs": ["mean", "lastNotNull", "sum"], "displayMode": "table", "placement": "right", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
       }
     },
     {
       "id": 60,
       "type": "timeseries",
       "title": "Transactions",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 8, "y": 9, "w": 8, "h": 7 },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "irate(pg_stat_database_xact_commit{datname=~\"app\"}[5m])",
-          "legendFormat": "{{datname}} commits"
-        },
-        {
-          "refId": "B",
-          "expr": "irate(pg_stat_database_xact_commit{datname=~\"app\"}[5m])",
-          "legendFormat": "{{datname}} rollbacks"
-        }
+        { "refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "irate(pg_stat_database_xact_commit{datname=~\"app\"}[5m])", "legendFormat": "{{datname}} commits" },
+        { "refId": "B", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "irate(pg_stat_database_xact_rollback{datname=~\"app\"}[5m])", "legendFormat": "{{datname}} rollbacks", "range": true }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": { "fillOpacity": 10 }
-        }
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "auto" },
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": ["mean", "lastNotNull", "sum"]
-        },
-        "tooltip": { "mode": "multi" }
+        "legend": { "calcs": ["mean", "lastNotNull", "sum"], "displayMode": "table", "placement": "right", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
       }
     },
     {
       "id": 62,
       "type": "timeseries",
       "title": "Cache Hit Rate",
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 16, "y": 9, "w": 8, "h": 7 },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "pg_stat_database_blks_hit{instance=\"$instance\", datname=~\"app\"} / (pg_stat_database_blks_read{instance=\"$instance\", datname=~\"app\"} + pg_stat_database_blks_hit{instance=\"$instance\", datname=~\"app\"})",
-          "legendFormat": "{{ datname }}"
-        }
+        { "refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "pg_stat_database_blks_hit{datname=~\"app\"} / (pg_stat_database_blks_read{datname=~\"app\"} + pg_stat_database_blks_hit{datname=~\"app\"})", "legendFormat": "{{ datname }}" }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
           "decimals": 4,
-          "custom": { "fillOpacity": 10 }
-        }
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "auto" },
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": ["mean", "lastNotNull"]
-        },
-        "tooltip": { "mode": "multi" }
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "right", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
       }
     },
-    {
-      "id": 102,
-      "type": "row",
-      "title": "Logs",
-      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 1 },
-      "collapsed": false
-    },
+    { "id": -1, "type": "row", "title": "Logs", "collapsed": false, "gridPos": {"x": 0, "y": 16, "w": 24, "h": 1}, "panels": [] },
     {
       "id": 73,
       "type": "timeseries",
       "title": "Log lines by level",
-      "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "x": 0, "y": 17, "w": 24, "h": 8 },
       "targets": [
         {
           "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
           "expr": "sum by (detected_level) (count_over_time({container_name=\"masons-infra-postgres-1\"} | regexp \"(?P<pg_level>ERROR|FATAL|PANIC|WARNING|WARN|NOTICE|INFO|LOG|STATEMENT|CONTEXT|DETAIL|HINT|DEBUG):\" | label_format detected_level=\"{{ if or (eq .pg_level \\\"ERROR\\\") (eq .pg_level \\\"FATAL\\\") (eq .pg_level \\\"PANIC\\\") }}error{{ else if or (eq .pg_level \\\"WARNING\\\") (eq .pg_level \\\"WARN\\\") }}warn{{ else if or (eq .pg_level \\\"LOG\\\") (eq .pg_level \\\"INFO\\\") (eq .pg_level \\\"NOTICE\\\") (eq .pg_level \\\"STATEMENT\\\") (eq .pg_level \\\"CONTEXT\\\") (eq .pg_level \\\"DETAIL\\\") (eq .pg_level \\\"HINT\\\") }}info{{ else if eq .pg_level \\\"DEBUG\\\" }}debug{{ else }}unknown{{ end }}\" [1m]))",
           "legendFormat": "{{detected_level}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 100,
-            "barWidthFactor": 0.8,
-            "stacking": { "mode": "normal", "group": "A" }
-          }
-        }
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 100, "barWidthFactor": 0.8, "lineWidth": 1, "stacking": {"group": "A", "mode": "normal"} },
+          "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": 0}, {"color": "red", "value": 80}] }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": { "displayMode": "list", "placement": "bottom" },
-        "tooltip": { "mode": "single" }
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
       }
     },
     {
       "id": 72,
       "type": "logs",
       "title": "Logs",
-      "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "x": 0, "y": 25, "w": 24, "h": 8 },
       "targets": [
         {
           "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
           "expr": "{container_name=\"masons-infra-postgres-1\"}\n| regexp `(?P<pg_level>ERROR|FATAL|PANIC|WARNING|WARN|NOTICE|INFO|LOG|STATEMENT|CONTEXT|DETAIL|HINT|DEBUG):`\n| label_format detected_level=`{{ if or (eq .pg_level \"ERROR\") (eq .pg_level \"FATAL\") (eq .pg_level \"PANIC\") }}error{{ else if or (eq .pg_level \"WARNING\") (eq .pg_level \"WARN\") }}warn{{ else if or (eq .pg_level \"LOG\") (eq .pg_level \"INFO\") (eq .pg_level \"NOTICE\") (eq .pg_level \"STATEMENT\") (eq .pg_level \"CONTEXT\") (eq .pg_level \"DETAIL\") (eq .pg_level \"HINT\") }}info{{ else if eq .pg_level \"DEBUG\" }}debug{{ else }}unknown{{ end }}`"
         }
       ],
+      "fieldConfig": { "defaults": {}, "overrides": [] },
       "options": {
+        "dedupStrategy": "none",
+        "enableInfiniteScrolling": false,
         "enableLogDetails": true,
         "prettifyLogMessage": true,
+        "showControls": false,
+        "showFieldSelector": false,
         "showLevel": true,
         "showLogAttributes": true,
-        "sortOrder": "Descending"
+        "showTime": false,
+        "sortOrder": "Descending",
+        "timestampResolution": "ms",
+        "unwrappedColumns": false,
+        "wrapLogMessage": false
       }
     }
   ]
