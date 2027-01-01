@@ -1,0 +1,24 @@
+receivers:
+  fluent_forward:
+    endpoint: 0.0.0.0:24224
+
+exporters:
+  otlp_http/logs:
+    endpoint: "http://loki:3100/otlp"
+
+processors:
+  transform:
+    log_statements:
+      - set(log.attributes["service.name"], log.attributes["com.docker.compose.service"])
+      - set(log.attributes["container.name"], log.attributes["container_name"])
+      - replace_pattern(log.attributes["container.name"], "^/", "")
+  groupbyattrs:
+    keys: [service.name, container.name]
+
+
+service:
+  pipelines:
+    logs:
+      receivers: [fluent_forward]
+      processors: [transform, groupbyattrs]
+      exporters: [otlp_http/logs]
