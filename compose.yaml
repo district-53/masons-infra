@@ -1,7 +1,15 @@
 # Log in to ECR first, see README.md
 
+# Hardening
+x-locked: &locked
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+
 # Settings shared by the backend and the migrate job
 x-backend: &backend
+  <<: *locked
   image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:${BACKEND_TAG:-main}
   pull_policy: always
   environment:
@@ -17,10 +25,14 @@ x-backend: &backend
     AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:?Set SEAWEEDFS_ACCESS_KEY in .env}
     AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY:?Set SEAWEEDFS_SECRET_KEY in .env}
     AWS_S3_REGION_NAME: us-east-1
+    HOME: /tmp
+  networks: [default, db]
+  mem_limit: 512m
 
 services:
   lb:
-    image: nginx/nginx-unprivileged:stable-alpine
+    <<: *locked
+    image: nginx/nginx-unprivileged:1.30.9-alpine
     volumes:
       - ./lb/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
@@ -31,13 +43,16 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    mem_limit: 128m
 
   frontend:
+    <<: *locked
     image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/frontend:${FRONTEND_TAG:-main}
     pull_policy: always
     deploy:
       replicas: 2
     restart: unless-stopped
+    mem_limit: 128m
 
   backend:
     <<: *backend
@@ -67,7 +82,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -80,8 +95,11 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    networks: [db]
+    mem_limit: 512m
 
   mailer:
+    <<: *locked
     image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/mailer:${MAILER_TAG:-main}
     pull_policy: always
     environment:
@@ -91,12 +109,14 @@ services:
     depends_on:
       - mailpit
     restart: unless-stopped
+    mem_limit: 128m
 
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.35.1
     ports:
       - "127.0.0.1:8025:8025"
     restart: unless-stopped
+    mem_limit: 128m
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.59
@@ -107,6 +127,7 @@ services:
     volumes:
       - seaweedfs_data:/data
     restart: unless-stopped
+    mem_limit: 512m
 
   prometheus:
     image: prom/prometheus:v3.13.7
@@ -117,6 +138,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     restart: unless-stopped
+    mem_limit: 512m
 
   nginx-exporter:
     image: nginx/nginx-prometheus-exporter:1.5.3
@@ -125,6 +147,7 @@ services:
     depends_on:
       - lb
     restart: unless-stopped
+    mem_limit: 64m
 
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
@@ -135,12 +158,15 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    networks: [default, db]
+    mem_limit: 64m
 
   # For frontend and SeaweedFS
   blackbox-exporter:
     image: prom/blackbox-exporter:v0.30.0
     profiles: [monitoring]
     restart: unless-stopped
+    mem_limit: 64m
 
   alloy:
     image: grafana/alloy:v1.23.0
@@ -154,6 +180,7 @@ services:
     depends_on:
       - loki
     restart: unless-stopped
+    mem_limit: 256m
 
   loki:
     image: grafana/loki:3.7.11
@@ -165,6 +192,7 @@ services:
       - lokidata:/loki
     command: -config.file=/etc/loki/local-config.yaml
     restart: unless-stopped
+    mem_limit: 512m
 
   grafana:
     image: grafana/grafana:13.4.0
@@ -181,7 +209,10 @@ services:
     depends_on:
       - prometheus
     restart: unless-stopped
+    mem_limit: 512m
 
+networks:
+  db:
 
 volumes:
   pgdata:
