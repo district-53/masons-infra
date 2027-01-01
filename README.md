@@ -41,12 +41,12 @@ docker compose --profile monitoring up -d
 ```
 
 Adds Prometheus on http://localhost:9090, Grafana on http://localhost:3000, exporters for Nginx and PostgreSQL,
-and Loki with Alloy for logs.
+and Loki with the OpenTelemetry Collector for logs.
 
 - **Prometheus:** check **Status > Targets**, every target should be `UP`
 - **Grafana:** log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, open **Dashboards > Masons > Masons overview**. It shows if everything works and has links to the other dashboards
 - **Alerts:** a message in Discord when a service is down or works badly, see [Alerts](#alerts)
-- **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter
+- **Backend dashboard:** open **Dashboards > Masons > Masons backend**, use **Backend copy:** make a choice for the filter. The **Backend logs** panel shows logs only when `All` is selected
 
 Grafana's data source, dashboard and alerts come from `monitoring/grafana/` and can't be changed in the UI.
 To change the dashboard: edit it in Grafana as a copy (**Save as**), **Export > Export as JSON**,
@@ -65,8 +65,10 @@ Use the same `--profile monitoring` for `down`, `logs` and `ps` to include these
 
 ### Logs
 
-Alloy reads the logs of every container in this project through the Docker socket and sends them to Loki.
+Docker sends the logs of every service to the OpenTelemetry Collector, and the Collector sends them to Loki.
 Loki keeps them for 7 days in the `lokidata` volume.
+
+A new service needs `logging: *logging` in `compose.yaml`, without it its logs don't reach Grafana.
 
 Open **Dashboards > Masons > Masons logs** in Grafana. Filters:
 
@@ -78,11 +80,11 @@ Open a request line to see its `method`, `path` and `status`.
 
 | File | What it sets |
 |---|---|
-| `monitoring/config.alloy` | Which containers to read and the `service_name` and `container_name` labels |
+| `monitoring/otel-config.yml` | Receives logs from Docker and sets the `service_name` and `container_name` labels |
 | `monitoring/loki-config.yml` | Storage and how long logs are kept (`retention_period`) |
 | `monitoring/grafana/dashboards/masons-logs.json` | The logs dashboard |
 
-If the dashboard is empty, open Alloy on http://localhost:12345 and check that its components are healthy.
+If the dashboard is empty, run `docker compose --profile monitoring logs otel-collector` and look for errors.
 
 ### Alerts
 
