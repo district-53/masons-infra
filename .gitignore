@@ -1,5 +1,6 @@
 # secrets and keys: every user creates their own
 .env
+k8s*/secrets.env
 
 # Terraform
 .terraform/

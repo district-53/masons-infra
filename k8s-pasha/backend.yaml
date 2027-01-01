@@ -1,0 +1,74 @@
+# Settings that are not secret
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  ALLOWED_HOSTS: localhost,127.0.0.1
+  FRONTEND_URL: http://localhost:8080
+  FRONTEND_URLS: http://localhost:8080
+  MAILER_URL: http://mailer:8080
+  USE_S3: "true"
+  AWS_S3_ENDPOINT_URL: http://seaweedfs:8333
+  AWS_STORAGE_BUCKET_NAME: masons-media
+  AWS_S3_REGION_NAME: us-east-1
+---
+# Runs the database migrations once, then stops
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:main
+          command: [python, manage.py, migrate, --noinput]
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: masons-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: 997969683865.dkr.ecr.eu-north-1.amazonaws.com/masons/backend:main
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: masons-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
